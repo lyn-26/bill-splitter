@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const TIP_PRESETS = [0, 15, 18, 20, 25];
 
@@ -48,6 +48,21 @@ export default function Home() {
   ]);
   const [tax, setTax] = useState("");
   const [tipPercent, setTipPercent] = useState("18");
+  const [theme, setTheme] = useState("light");
+
+  // Pick up the theme the layout script already applied.
+  useEffect(() => {
+    setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem("theme", next);
+    } catch {}
+  };
 
   const displayName = (person, index) => person.name.trim() || `Person ${index + 1}`;
 
@@ -128,8 +143,19 @@ export default function Home() {
 
   return (
     <main>
-      <h1>Bill Splitter</h1>
-      <p className="subtitle">Work out who owes what, including tax and tip.</p>
+      <div className="header">
+        <div>
+          <h1>Bill Splitter</h1>
+          <p className="subtitle">Work out who owes what, including tax and tip.</p>
+        </div>
+        <button
+          className="theme-toggle"
+          onClick={toggleTheme}
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        >
+          {theme === "dark" ? "☀️ Light" : "🌙 Dark"}
+        </button>
+      </div>
 
       <div className="tabs" role="tablist">
         <button

@@ -1,4 +1,4 @@
-/* Light theme only — no dark mode. */
+/* Light theme (default). Dark theme is applied via <html data-theme="dark">. */
 :root {
   color-scheme: light;
   --bg: #f5f6f8;
@@ -9,6 +9,26 @@
   --accent: #2f6f5e;
   --accent-soft: #e6f2ee;
   --danger: #b4423a;
+  --input-bg: #ffffff;
+  --hover: #f0f1f4;
+  --accent-hover: #255a4c;
+  --on-accent: #ffffff;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #14171c;
+  --card: #1c2027;
+  --text: #e6e8ec;
+  --muted: #9aa1ad;
+  --border: #2e333c;
+  --accent: #5fb39b;
+  --accent-soft: #1f342e;
+  --danger: #e2766d;
+  --input-bg: #232831;
+  --hover: #2a3039;
+  --accent-hover: #74c4ad;
+  --on-accent: #0f1a17;
 }
 
 * {
@@ -67,7 +87,7 @@ input[type="number"] {
   padding: 9px 11px;
   font: inherit;
   color: var(--text);
-  background: #fff;
+  background: var(--input-bg);
   border: 1px solid var(--border);
   border-radius: 8px;
 }
@@ -104,23 +124,23 @@ button {
   cursor: pointer;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: #fff;
+  background: var(--input-bg);
   color: var(--text);
   padding: 8px 14px;
 }
 
 button:hover {
-  background: #f0f1f4;
+  background: var(--hover);
 }
 
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 button.primary:hover {
-  background: #255a4c;
+  background: var(--accent-hover);
 }
 
 button.remove {
@@ -134,7 +154,7 @@ button.remove {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 3px;
-  background: #fff;
+  background: var(--input-bg);
   margin-bottom: 20px;
 }
 
@@ -146,7 +166,7 @@ button.remove {
 
 .tabs button.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .tip-presets {
@@ -254,4 +274,17 @@ button.remove {
   color: var(--muted);
   font-size: 0.9rem;
   margin: 0 0 10px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.theme-toggle {
+  flex: none;
+  padding: 6px 12px;
+  font-size: 0.9rem;
 }
