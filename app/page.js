@@ -1,8 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { isConfigured, supabase, useUser } from "@/lib/supabase";
+import SetupNotice from "./components/SetupNotice";
 
 const TIP_PRESETS = [0, 15, 18, 20, 25];
+const DRAFT_KEY = "bill-splitter-draft";
 
 let nextId = 1;
 const newId = () => nextId++;
@@ -48,21 +52,46 @@ export default function Home() {
   ]);
   const [tax, setTax] = useState("");
   const [tipPercent, setTipPercent] = useState("18");
-  const [theme, setTheme] = useState("light");
+  const [title, setTitle] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState(null); // { type, text }
+  const [restored, setRestored] = useState(false);
+  const { user } = useUser();
 
-  // Pick up the theme the layout script already applied.
+  // Keep the current bill in sessionStorage so it survives going to the
+  // login page and back (or a page refresh).
   useEffect(() => {
-    setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null");
+      if (draft) {
+        const maxId = Math.max(0, ...draft.people.map((p) => p.id), ...draft.items.map((i) => i.id));
+        nextId = Math.max(nextId, maxId + 1);
+        setMode(draft.mode);
+        setPeople(draft.people);
+        setSubtotal(draft.subtotal);
+        setItems(draft.items);
+        setTax(draft.tax);
+        setTipPercent(draft.tipPercent);
+        setTitle(draft.title || "");
+      }
+    } catch {}
+    setRestored(true);
   }, []);
 
-  const toggleTheme = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    document.documentElement.dataset.theme = next;
+  useEffect(() => {
+    if (!restored) return;
     try {
-      localStorage.setItem("theme", next);
+      sessionStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ mode, people, subtotal, items, tax, tipPercent, title })
+      );
     } catch {}
-  };
+  }, [restored, mode, people, subtotal, items, tax, tipPercent, title]);
+
+  // Any edit after a save clears the "Saved" message.
+  useEffect(() => {
+    setSaveMessage(null);
+  }, [mode, people, subtotal, items, tax, tipPercent]);
 
   const displayName = (person, index) => person.name.trim() || `Person ${index + 1}`;
 
@@ -130,7 +159,49 @@ export default function Home() {
   const tipShares = allocate(tipCents, weights);
   const personTotals = people.map((_, i) => foodShares[i] + taxShares[i] + tipShares[i]);
 
+  const save = async () => {
+    if (!supabase || !user || totalCents <= 0) return;
+    setSaving(true);
+    setSaveMessage(null);
+
+    const usedItems =
+      mode === "items" ? items.filter((it) => toNumber(it.price) > 0) : [];
+
+    const { error } = await supabase.from("splits").insert({
+      title: title.trim() || null,
+      mode,
+      subtotal_cents: subtotalCents,
+      tax_cents: taxCents,
+      tip_percent: toNumber(tipPercent),
+      tip_cents: tipCents,
+      total_cents: totalCents,
+      people: people.map((p, i) => ({
+        name: displayName(p, i),
+        food_cents: foodShares[i],
+        tax_cents: taxShares[i],
+        tip_cents: tipShares[i],
+        total_cents: personTotals[i],
+      })),
+      items: usedItems.map((it, n) => ({
+        name: it.name.trim() || `Item ${n + 1}`,
+        price_cents: Math.round(toNumber(it.price) * 100),
+        shared_by: it.sharedBy.length
+          ? it.sharedBy.map((pid) => displayName(people[personIndex.get(pid)], personIndex.get(pid)))
+          : ["Everyone"],
+      })),
+    });
+
+    setSaving(false);
+    setSaveMessage(
+      error
+        ? { type: "error", text: `Couldn't save: ${error.message}` }
+        : { type: "success", text: "Saved to your history." }
+    );
+  };
+
   const reset = () => {
+    setTitle("");
+    setSaveMessage(null);
     setSubtotal("");
     setTax("");
     setTipPercent("18");
@@ -143,19 +214,8 @@ export default function Home() {
 
   return (
     <main>
-      <div className="header">
-        <div>
-          <h1>Bill Splitter</h1>
-          <p className="subtitle">Work out who owes what, including tax and tip.</p>
-        </div>
-        <button
-          className="theme-toggle"
-          onClick={toggleTheme}
-          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-        >
-          {theme === "dark" ? "☀️ Light" : "🌙 Dark"}
-        </button>
-      </div>
+      <h1>Bill Splitter</h1>
+      <p className="subtitle">Work out who owes what, including tax and tip.</p>
 
       <div className="tabs" role="tablist">
         <button
@@ -348,11 +408,38 @@ export default function Home() {
             </div>
           ))}
         </div>
+
+        {/* Save to history */}
+        {!isConfigured ? (
+          <SetupNotice />
+        ) : user ? (
+          <div className="save-row">
+            <input
+              type="text"
+              placeholder="Name this split (optional), e.g. Friday dinner"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              aria-label="Name this split"
+              maxLength={80}
+            />
+            <button className="primary" onClick={save} disabled={saving || totalCents <= 0}>
+              {saving ? "Saving…" : "Save"}
+            </button>
+          </div>
+        ) : (
+          <p className="notice info">
+            <Link href="/login?next=/">Log in</Link> to save this split to your history.
+          </p>
+        )}
+        {saveMessage && (
+          <p className={`notice ${saveMessage.type}`}>
+            {saveMessage.text}{" "}
+            {saveMessage.type === "success" && <Link href="/history">View history →</Link>}
+          </p>
+        )}
       </section>
 
-      <button className="primary" onClick={reset}>
-        Start over
-      </button>
+      <button onClick={reset}>Start over</button>
     </main>
   );
 }

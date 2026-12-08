@@ -1,4 +1,5 @@
 import "./globals.css";
+import Nav from "./components/Nav";
 
 export const metadata = {
   title: "Bill Splitter",
@@ -23,7 +24,10 @@ export default function RootLayout({ children }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <Nav />
+        {children}
+      </body>
     </html>
   );
 }
